@@ -2641,6 +2641,7 @@
           if (!Array.isArray(names)) throw new Error();
           deckButtons.replaceChildren();
           for (const name of names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+            if (/^\p{Ll}/u.test(name)) continue;
             if (!/^[^/\\]+\.html?$/i.test(name)) continue;
             const button = document.createElement('button');
             button.type = 'button';
