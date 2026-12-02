@@ -361,6 +361,16 @@
       transition: background 0.15s, transform 0.1s, box-shadow 0.15s, border-color 0.15s;
     }
 
+    .exam-links {
+      display: grid;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .exam-links a {
+      text-decoration: none;
+    }
+
     .btn:active {
       transform: translateY(1px);
     }
@@ -1765,6 +1775,8 @@
     .catalog p { margin: 10px 0 0; color: var(--text-secondary); }
     #deckButtons { display: flex; flex-wrap: wrap; gap: 8px; }
     #deckButtons:not(:empty), #retryCatalog { margin-top: 12px; }
+    .shared-deck { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+    .shared-deck a { text-decoration: none; }
     #deckButtons button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
     .browse-tools, .browse-pages { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0; }
     .browse-tools input { flex:1; min-width:0; padding:10px; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:8px; font:inherit; }
@@ -1870,6 +1882,11 @@
           <h1>Study your Anki HTML exports</h1>
           <p>Choose a shared deck or open an HTML export from your device.</p>
         </div>
+
+        <nav class="exam-links" aria-label="Prüfungen" lang="de">
+          <a class="btn btn-secondary" href="biotech-probeklausur.html">Biotechnologische Produktionsprozesse Probeprüfung</a>
+          <a class="btn btn-secondary" href="https://www.youtube.com/watch?v=Aq5WXmQQooo">Biotechnologische Produktionsprozesse alte Prüfung</a>
+        </nav>
 
         <section class="recent-history-wrap catalog" aria-labelledby="catalogTitle">
           <h2 id="catalogTitle">Shared decks</h2>
@@ -2573,6 +2590,43 @@
       const retryCatalog = document.getElementById('retryCatalog');
       const resumeDeck = document.getElementById('resumeDeck');
 
+      async function addPdfDownload(group, name) {
+        const filename = name.replace(/\.html?$/i, '.pdf');
+        const url = './' + encodeURIComponent(filename);
+        const controller = new AbortController();
+        try {
+          // Check the PDF signature so a site's HTML fallback cannot create a false match.
+          const response = await fetch(url, {
+            headers: { Range: 'bytes=0-4' },
+            signal: controller.signal
+          });
+          if (!response.ok || !response.body) return;
+          const reader = response.body.getReader();
+          const signature = '%PDF-';
+          let matched = 0;
+          while (matched < signature.length) {
+            const { value, done } = await reader.read();
+            if (done) return;
+            for (const byte of value) {
+              if (byte !== signature.charCodeAt(matched)) return;
+              if (++matched === signature.length) break;
+            }
+          }
+
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          link.className = 'btn btn-secondary';
+          link.textContent = 'PDF Download';
+          link.setAttribute('aria-label', 'PDF Download: ' + filename);
+          group.append(link);
+        } catch {
+          // An unavailable PDF should never prevent studying the deck.
+        } finally {
+          controller.abort();
+        }
+      }
+
       async function loadCatalog() {
         retryCatalog.classList.add('hidden');
         if (location.protocol === 'file:') {
@@ -2600,7 +2654,11 @@
                 return result.text();
               }
             }));
-            deckButtons.append(button);
+            const group = document.createElement('div');
+            group.className = 'shared-deck';
+            group.append(button);
+            deckButtons.append(group);
+            void addPdfDownload(group, name);
           }
           catalogStatus.textContent = deckButtons.childElementCount ? '' : 'No shared decks yet.';
         } catch {
